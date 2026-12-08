@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_proxy">Прокси</string>
+    <string name="tile_vpn">VPN</string>
+</resources>

@@ -1,0 +1,60 @@
+# Personal build: Android APKs, debug-signed, no secrets needed. Run from the Actions tab.
+name: Build APK (personal)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: platform-tools
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          platform: android-apk
+          generated-code: 'false'
+
+      - name: Resolve Maven Central through Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-central-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Build
+        env:
+          CHANNEL: prod
+        run: |
+          set -o pipefail
+          for wait in 90 180 0; do
+            if make android-apk-release 2>&1 | tee build.log; then exit 0; fi
+            if [[ $wait == 0 ]] || ! grep -qE 'status code 429|Could not (GET|resolve)|while downloading artifacts' build.log; then
+              exit 1
+            fi
+            sleep "$wait"
+          done
+
+      - name: Collect the APKs
+        run: |
+          mkdir out
+          cp build/app/outputs/flutter-apk/*.apk out/
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Hiddify-apk
+          path: out
+          compression-level: 0
